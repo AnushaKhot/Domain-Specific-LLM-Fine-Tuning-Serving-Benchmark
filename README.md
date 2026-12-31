@@ -1,0 +1,92 @@
+# Domain-Specific LLM Fine-Tuning & Serving Benchmark
+
+End-to-end pipeline to fine-tune a compact open-source LLM (`Qwen/Qwen2.5-3B-Instruct` by default, configurable to Llama/Mistral/Phi) using **QLoRA (PEFT)** on technical troubleshooting and structured JSON-output data, benchmark **Baseline vs. Fine-Tuned** accuracy and JSON reliability, and serve the merged model behind **vLLM + FastAPI + Docker** with latency, throughput (tokens/sec), and memory profiling.
+
+## Project Structure
+
+```
+llm-finetune-serving-benchmark/
+├── configs/
+│   ├── train_qlora.yaml        # LoRA/QLoRA hyperparameters & training config
+│   └── eval_config.yaml        # Evaluation model & decoding settings
+├── data/
+│   ├── sample_train.jsonl      # Ready-to-use training split (troubleshooting -> JSON)
+│   └── sample_eval.jsonl       # Held-out evaluation split
+├── scripts/
+│   ├── generate_dataset.py     # Generate larger synthetic troubleshooting datasets
+│   ├── train_qlora.py          # QLoRA fine-tuning with PyTorch, Transformers, PEFT, TRL
+│   ├── merge_and_export.py     # Merge LoRA adapter into base weights for vLLM serving
+│   ├── evaluate.py             # Benchmark baseline vs fine-tuned (JSON validity, schema, F1)
+│   └── benchmark_serving.py    # Load test FastAPI/vLLM: tokens/sec, p50/p95/p99, VRAM/RAM
+├── src/
+│   ├── schemas.py              # Pydantic schema for structured troubleshooting output
+│   ├── prompts.py              # System/user prompt formatting templates
+│   └── metrics.py              # JSON parsing, schema validation, field accuracy metrics
+├── serving/
+│   └── app.py                  # FastAPI service wrapping vLLM (or Transformers fallback)
+├── Dockerfile                  # CUDA-ready container image
+├── docker-compose.yml          # One-command serving stack
+├── Makefile                    # Convenient shortcuts
+└── requirements.txt
+```
+
+## Quickstart
+
+### 1. Setup Environment
+```bash
+python -m venv .venv
+source .venv/bin/activate  # On Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+```
+
+### 2. (Optional) Generate a Larger Synthetic Dataset
+Sample splits are already included in `data/`. To expand them:
+```bash
+python scripts/generate_dataset.py --train-size 200 --eval-size 50 --out-dir data
+```
+
+### 3. Fine-Tune with QLoRA
+```bash
+python scripts/train_qlora.py --config configs/train_qlora.yaml
+```
+This saves the LoRA adapter to `outputs/qwen2.5-3b-troubleshoot-qlora/`.
+
+### 4. Merge Adapter into Standalone Model
+```bash
+python scripts/merge_and_export.py \
+  --base-model Qwen/Qwen2.5-3B-Instruct \
+  --adapter-path outputs/qwen2.5-3b-troubleshoot-qlora \
+  --output-dir outputs/merged-model
+```
+
+### 5. Evaluate Baseline vs. Fine-Tuned
+```bash
+python scripts/evaluate.py \
+  --base-model Qwen/Qwen2.5-3B-Instruct \
+  --adapter-path outputs/qwen2.5-3b-troubleshoot-qlora \
+  --eval-file data/sample_eval.jsonl \
+  --output-file results/eval_comparison.json
+```
+
+### 6. Serve with FastAPI + Docker (vLLM)
+```bash
+# Local dev (uses vLLM if installed, else Transformers fallback)
+MODEL_PATH=outputs/merged-model uvicorn serving.app:app --host 0.0.0.0 --port 8000
+
+# Or via Docker Compose (GPU required)
+docker compose up --build
+```
+
+### 7. Profile Serving Performance (Throughput, Latency, Memory)
+```bash
+python scripts/benchmark_serving.py \
+  --url http://localhost:8000/v1/diagnose \
+  --eval-file data/sample_eval.jsonl \
+  --concurrency 4 \
+  --num-requests 20 \
+  --output-file results/serving_benchmark.json
+```
+
+## Metrics Tracked
+- **Evaluation (`evaluate.py`)**: Valid JSON rate, Pydantic schema conformance, severity accuracy, category accuracy, root-cause token F1, exact match on `requires_escalation`.
+- **Serving (`benchmark_serving.py`)**: Throughput (`tokens/sec`), requests/sec, latency percentiles (`p50`, `p95`, `p99`), and GPU/host memory footprint.

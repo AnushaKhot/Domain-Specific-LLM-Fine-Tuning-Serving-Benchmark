@@ -1,0 +1,20 @@
+services:
+  llm-service:
+    build: .
+    container_name: llm-troubleshoot-server
+    ports:
+      - "8000:8000"
+    environment:
+      - MODEL_PATH=${MODEL_PATH:-Qwen/Qwen2.5-3B-Instruct}
+      - SERVING_BACKEND=${SERVING_BACKEND:-auto}
+      - MAX_NEW_TOKENS=256
+      - TEMPERATURE=0.0
+    volumes:
+      - ./outputs:/app/outputs
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]

@@ -1,0 +1,7 @@
+base_model: Qwen/Qwen2.5-3B-Instruct
+adapter_path: outputs/qwen2.5-3b-troubleshoot-qlora
+eval_file: data/sample_eval.jsonl
+output_file: results/eval_comparison.json
+max_new_tokens: 256
+temperature: 0.0
+load_in_4bit: true
