@@ -1,8 +1,8 @@
-Domain-Specific LLM Fine-Tuning & Serving Benchmark
+# Domain-Specific LLM Fine-Tuning & Serving Benchmark
 
-End-to-end pipeline to fine-tune a compact open-source LLM (Qwen/Qwen2.5-3B-Instruct by default, configurable to Llama/Mistral/Phi) using QLoRA (PEFT) on technical troubleshooting and structured JSON-output data, benchmark Baseline vs. Fine-Tuned accuracy and JSON reliability, and serve the merged model behind vLLM + FastAPI + Docker with latency, throughput (tokens/sec), and memory profiling.
+End-to-end pipeline to fine-tune a compact open-source LLM (`Qwen/Qwen2.5-3B-Instruct` by default, configurable to Llama/Mistral/Phi) using **QLoRA (PEFT)** on technical troubleshooting and structured JSON-output data, benchmark **Baseline vs. Fine-Tuned** accuracy and JSON reliability, and serve the merged model behind **vLLM + FastAPI + Docker** with latency, throughput (tokens/sec), and memory profiling.
 
-Project Structure
+## Project Structure
 
 llm-finetune-serving-benchmark/
 ├── configs/
@@ -31,58 +31,38 @@ llm-finetune-serving-benchmark/
 ├── Makefile                    # Convenient shortcuts
 └── requirements.txt
 
+## Quickstart
 
-Quickstart
-
-1. Setup Environment
-
+### 1. Setup Environment
 python -m venv .venv
 source .venv/bin/activate  # On Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 
-
-2. (Optional) Generate a Larger Synthetic Dataset
-
-Sample splits are already included in data/. To expand them:
-
+### 2. (Optional) Generate a Larger Synthetic Dataset
 python scripts/generate_dataset.py --train-size 200 --eval-size 50 --out-dir data
 
-
-3. Fine-Tune with QLoRA
-
+### 3. Fine-Tune with QLoRA
 python scripts/train_qlora.py --config configs/train_qlora.yaml
 
-
-This saves the LoRA adapter to outputs/qwen2.5-3b-troubleshoot-qlora/.
-
-4. Merge Adapter into Standalone Model
-
+### 4. Merge Adapter into Standalone Model
 python scripts/merge_and_export.py \
   --base-model Qwen/Qwen2.5-3B-Instruct \
   --adapter-path outputs/qwen2.5-3b-troubleshoot-qlora \
   --output-dir outputs/merged-model
 
-
-5. Evaluate Baseline vs. Fine-Tuned
-
+### 5. Evaluate Baseline vs. Fine-Tuned
 python scripts/evaluate.py \
   --base-model Qwen/Qwen2.5-3B-Instruct \
   --adapter-path outputs/qwen2.5-3b-troubleshoot-qlora \
   --eval-file data/sample_eval.jsonl \
   --output-file results/eval_comparison.json
 
-
-6. Serve with FastAPI + Docker (vLLM)
-
-# Local dev (uses vLLM if installed, else Transformers fallback)
+### 6. Serve with FastAPI + Docker (vLLM)
 MODEL_PATH=outputs/merged-model uvicorn serving.app:app --host 0.0.0.0 --port 8000
-
-# Or via Docker Compose (GPU required)
+# Or via Docker Compose (GPU required):
 docker compose up --build
 
-
-7. Profile Serving Performance (Throughput, Latency, Memory)
-
+### 7. Profile Serving Performance (Throughput, Latency, Memory)
 python scripts/benchmark_serving.py \
   --url http://localhost:8000/v1/diagnose \
   --eval-file data/sample_eval.jsonl \
@@ -90,107 +70,31 @@ python scripts/benchmark_serving.py \
   --num-requests 20 \
   --output-file results/serving_benchmark.json
 
+## Metrics Tracked
+- **Evaluation (`evaluate.py`)**: Valid JSON rate, Pydantic schema conformance, severity accuracy, category accuracy, root-cause token F1, exact match on `requires_escalation`.
+- **Serving (`benchmark_serving.py`)**: Throughput (`tokens/sec`), requests/sec, latency percentiles (`p50`, `p95`, `p99`), and GPU/host memory footprint.
 
-Metrics Tracked
+## Benchmark Results (Held-Out Evaluation Set, n = 18)
 
-Evaluation (evaluate.py): Valid JSON rate, Pydantic schema conformance, severity accuracy, category accuracy, root-cause token F1, exact match on requires_escalation.
+| Metric | Baseline (`Qwen2.5-3B-Instruct`) | Fine-Tuned (QLoRA) | Delta |
+|---|---:|---:|---:|
+| Valid JSON Rate | 100.0% | 100.0% | +0.0% |
+| Schema Valid Rate (Pydantic) | 77.78% | 100.0% | +22.22% |
+| Category Accuracy | 66.67% | 100.0% | +33.33% |
+| Severity Accuracy | 27.78% | 100.0% | +72.22% |
+| Escalation Accuracy | 61.11% | 100.0% | +38.89% |
+| Root Cause Token F1 | 0.1642 | 0.6795 | +0.5153 |
+| Avg. Generation Latency (s) | 5.38s | 12.55s | +7.17s |
 
-Serving (benchmark_serving.py): Throughput (tokens/sec), requests/sec, latency percentiles (p50, p95, p99), and GPU/host memory footprint.
+*Note: Eval latency reflects unmerged PEFT adapter inference on a Colab T4 GPU (`bitsandbytes` 4-bit); merging the adapter for serving reduced p50 latency to 8.26s.*
 
-Benchmark Results (Held-Out Evaluation Set, n = 18)
+## Serving Benchmark Results (T4 GPU, `transformers` backend)
 
-Metric
-
-Baseline (Qwen2.5-3B-Instruct)
-
-Fine-Tuned (QLoRA)
-
-Delta
-
-Valid JSON Rate
-
-100.0%
-
-100.0%
-
-+0.0%
-
-Schema Valid Rate (Pydantic)
-
-77.78%
-
-100.0%
-
-+22.22%
-
-Category Accuracy
-
-66.67%
-
-100.0%
-
-+33.33%
-
-Severity Accuracy
-
-27.78%
-
-100.0%
-
-+72.22%
-
-Escalation Accuracy
-
-61.11%
-
-100.0%
-
-+38.89%
-
-Root Cause Token F1
-
-0.1642
-
-0.6795
-
-+0.5153
-
-Avg. Generation Latency (s)
-
-5.38s
-
-12.55s
-
-+7.17s
-
-Note: Eval latency reflects unmerged PEFT adapter inference on a Colab T4 GPU (bitsandbytes 4-bit); merging the adapter for serving reduced p50 latency to 8.26s.
-
-Serving Benchmark Results (T4 GPU, transformers backend)
-
-Metric
-
-Value
-
-Model
-
-outputs/merged-model (Qwen2.5-3B-Instruct + QLoRA)
-
-GPU VRAM Allocated
-
-5,885.96 MB
-
-Host RSS Memory
-
-985.70 MB
-
-Valid JSON Rate
-
-100.0% (10/10)
-
-Throughput
-
-19.04 tokens/sec (0.24 req/sec)
-
-Latency (p50 / p95 / p99)
-
-8.26s / 9.34s / 9.53s
+| Metric | Value |
+|---|---|
+| Model | `outputs/merged-model` (Qwen2.5-3B-Instruct + QLoRA) |
+| GPU VRAM Allocated | 5,885.96 MB |
+| Host RSS Memory | 985.70 MB |
+| Valid JSON Rate | 100.0% (10/10) |
+| Throughput | 19.04 tokens/sec (0.24 req/sec) |
+| Latency (p50 / p95 / p99) | 8.26s / 9.34s / 9.53s |
