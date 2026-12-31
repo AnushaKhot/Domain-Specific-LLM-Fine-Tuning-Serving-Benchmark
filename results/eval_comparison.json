@@ -1,0 +1,30 @@
+{
+  "num_samples": 18,
+  "baseline": {
+    "valid_json": 1.0,
+    "schema_valid": 0.7778,
+    "category_accuracy": 0.6667,
+    "severity_accuracy": 0.2778,
+    "escalation_accuracy": 0.6111,
+    "root_cause_f1": 0.1642,
+    "avg_latency_sec": 5.3771
+  },
+  "fine_tuned": {
+    "valid_json": 1.0,
+    "schema_valid": 1.0,
+    "category_accuracy": 1.0,
+    "severity_accuracy": 1.0,
+    "escalation_accuracy": 1.0,
+    "root_cause_f1": 0.6795,
+    "avg_latency_sec": 12.5459
+  },
+  "delta": {
+    "valid_json": 0.0,
+    "schema_valid": 0.2222,
+    "category_accuracy": 0.3333,
+    "severity_accuracy": 0.7222,
+    "escalation_accuracy": 0.3889,
+    "root_cause_f1": 0.5153,
+    "avg_latency_sec": 7.1688
+  }
+}
