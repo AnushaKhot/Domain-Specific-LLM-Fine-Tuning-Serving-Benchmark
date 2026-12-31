@@ -4,6 +4,9 @@ End-to-end pipeline to fine-tune a compact open-source LLM (`Qwen/Qwen2.5-3B-Ins
 
 ## Project Structure
 
+## Project Structure
+
+```text
 llm-finetune-serving-benchmark/
 ├── configs/
 │   ├── train_qlora.yaml        # LoRA/QLoRA hyperparameters & training config
@@ -30,6 +33,9 @@ llm-finetune-serving-benchmark/
 ├── docker-compose.yml          # One-command serving stack
 ├── Makefile                    # Convenient shortcuts
 └── requirements.txt
+```
+
+
 
 ## Quickstart
 
